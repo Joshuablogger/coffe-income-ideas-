@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Fuel and form tracker</title>
-<meta name="claude:search" content="A personal fitness tracker for logging food calories and macros, workouts and body measurements such as weight, height, waist and BMI. A big calorie ring shows today's intake against a daily goal, and a progress view charts weight, BMI, calories and training by day, week or month. Bold orange and black sporty styling, like a calorie counter or workout diary app.">
+<meta name="claude:search" content="A personal fitness tracker for logging food calories and macros from a searchable food database, water intake, workouts and body measurements such as weight, height, waist and BMI. A big calorie ring shows today's intake against a daily goal, and a progress view charts weight, BMI, calories and training by day, week or month. Bold orange and black sporty styling, like a calorie counter or workout diary app.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;800&family=Inter:wght@400;600&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#14100e);--ink:light-dark(#141110,#f5efe9);--mut:light-dark(#6b625c,#b3a79e);--pan:light-dark(#fff1e8,#231b17);--line:light-dark(#ecd9cc,#3a2e27);--acc:#ff5a1f;--acc2:light-dark(#141110,#f5efe9);--ok:light-dark(#1f7a4d,#5fd39a);--warn:light-dark(#b4231a,#ff8a7a)}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#14100e);--ink:light-dark(#141110,#f5efe9);--mut:light-dark(#6b625c,#b3a79e);--pan:light-dark(#fff1e8,#231b17);--line:light-dark(#ecd9cc,#3a2e27);--acc:#ff5a1f;--acc2:light-dark(#141110,#f5efe9);--water:light-dark(#1f78ff,#5aa2ff);--ok:light-dark(#1f7a4d,#5fd39a);--warn:light-dark(#b4231a,#ff8a7a)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
@@ -62,6 +62,15 @@ ul.log li{display:flex;gap:10px;align-items:center;justify-content:space-between
 ul.log li div{flex:1}
 ul.log small{color:var(--mut);display:block}
 .empty{color:var(--mut);font-size:14px;padding:8px 0}
+.cups{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0 10px}
+.cups svg{width:30px;height:38px}
+.cups .on path.f{fill:var(--water)}
+.srch{position:relative;margin-bottom:12px}
+#fRes{list-style:none;margin:6px 0 0;padding:0;border:2px solid var(--line);border-radius:10px;background:var(--bg);max-height:330px;overflow:auto}
+#fRes li{padding:10px 12px;cursor:pointer;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:10px}
+#fRes li:last-child{border-bottom:0}
+#fRes li[aria-selected=true],#fRes li:hover{background:var(--pan)}
+#fRes small{color:var(--mut);white-space:nowrap}
 .bmi{margin-top:16px}
 .scale{position:relative;display:flex;height:14px;border-radius:7px;overflow:hidden;margin:8px 0 4px}
 .scale span{height:100%}
@@ -130,6 +139,9 @@ th{font-weight:600;color:var(--mut)}
         </div>
         <h3>Macros</h3>
         <div id="macros"></div>
+        <h3 style="margin-top:18px">Water <span id="wTxt" style="font-weight:500;font-family:Inter,sans-serif;font-size:15px;color:var(--mut)"></span></h3>
+        <div class="cups" id="cups" aria-hidden="true"></div>
+        <div class="chips"><button type="button" class="ghost" id="wMinus" aria-label="Remove 250 ml">− 250 ml</button><button type="button" id="wPlus" style="background:var(--water);color:#fff">+ 250 ml glass</button><button type="button" class="ghost" id="wPlus5">+ 500 ml bottle</button></div>
         <p class="note">Outer ring: food eaten against goal plus workout calories. Inner ring: workout calories burned.</p>
       </div>
     </div>
@@ -138,8 +150,14 @@ th{font-weight:600;color:var(--mut)}
   <div class="band pan"><div class="wrap cols">
     <div>
       <h2>Food</h2>
+      <div class="srch">
+        <label>Search food database<input id="fSearch" type="search" autocomplete="off" placeholder="Try banana, salmon, latte…" role="combobox" aria-controls="fRes" aria-expanded="false"></label>
+        <ul id="fRes" role="listbox" hidden></ul>
+      </div>
       <form class="g" id="foodF">
         <label class="w">Food<input id="fName" required placeholder="Chicken salad"></label>
+        <label id="amtL" hidden>Amount g<input id="fAmt" type="number" min="1" inputmode="decimal"></label>
+        <label id="srvL" hidden>Servings<input id="fSrv" type="number" min="0.25" step="0.25" inputmode="decimal"></label>
         <label>Meal<select id="fMeal"><option>Breakfast</option><option>Lunch</option><option>Dinner</option><option>Snack</option></select></label>
         <label>Calories<input id="fKcal" type="number" min="0" inputmode="numeric" required></label>
         <label>Protein g<input id="fP" type="number" min="0" step="0.1" inputmode="decimal"></label>
@@ -217,6 +235,7 @@ th{font-weight:600;color:var(--mut)}
       <label>Goal weight kg<input id="pGW" type="number" min="20" step="0.1" inputmode="decimal"></label>
       <label>Daily calorie goal<input id="pKcal" type="number" min="800" inputmode="numeric" placeholder="auto"></label>
       <label>Protein goal g<input id="pProt" type="number" min="0" inputmode="numeric" placeholder="auto"></label>
+      <label>Water goal ml<input id="pWater" type="number" min="500" step="50" inputmode="numeric" placeholder="auto"></label>
       <label style="align-self:end"><button class="acc">Save profile</button></label>
     </form>
     <p id="tdee"></p>
@@ -243,8 +262,24 @@ const fmt=n=>n==null||isNaN(n)?'–':Math.round(n).toLocaleString();
 const uid=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 
 const ACTS=[['Running',9.8],['Walking',3.5],['Cycling',7.5],['Strength training',5],['HIIT',8],['Swimming',8],['Yoga',2.5],['Rowing',7],['Football or team sport',7],['Other',5]];
+// name, kcal, protein, carbs, fat per 100 g; typical serving g; serving label. Approximate, from common nutrition tables.
+const FDB=[
+['Apple',52,0.3,14,0.2,182,'1 medium'],['Banana',89,1.1,23,0.3,118,'1 medium'],['Orange',47,0.9,12,0.1,131,'1 medium'],['Pear',57,0.4,15,0.1,178,'1 medium'],['Grapes',69,0.7,18,0.2,150,'1 cup'],['Strawberries',32,0.7,7.7,0.3,150,'1 cup'],['Blueberries',57,0.7,14,0.3,148,'1 cup'],['Raspberries',52,1.2,12,0.7,123,'1 cup'],['Mango',60,0.8,15,0.4,165,'1 cup'],['Pineapple',50,0.5,13,0.1,165,'1 cup'],['Watermelon',30,0.6,7.6,0.2,280,'1 slice'],['Kiwi',61,1.1,15,0.5,75,'1 fruit'],['Peach',39,0.9,10,0.3,150,'1 medium'],['Avocado',160,2,8.5,15,100,'half'],['Dates',282,2.5,75,0.4,24,'1 date'],['Raisins',299,3.1,79,0.5,40,'small box'],
+['Broccoli',34,2.8,7,0.4,90,'1 cup'],['Spinach',23,2.9,3.6,0.4,30,'1 cup raw'],['Carrot',41,0.9,10,0.2,61,'1 medium'],['Tomato',18,0.9,3.9,0.2,123,'1 medium'],['Cucumber',15,0.7,3.6,0.1,100,'half'],['Bell pepper',31,1,6,0.3,120,'1 medium'],['Lettuce',15,1.4,2.9,0.2,50,'1 bowl'],['Onion',40,1.1,9.3,0.1,110,'1 medium'],['Mushrooms',22,3.1,3.3,0.3,70,'1 cup'],['Green beans',31,1.8,7,0.2,100,'1 cup'],['Peas',81,5.4,14,0.4,80,'half cup'],['Sweet corn',86,3.3,19,1.4,90,'half cup'],['Courgette (zucchini)',17,1.2,3.1,0.3,120,'1 medium'],['Cauliflower',25,1.9,5,0.3,100,'1 cup'],['Mixed salad',20,1.5,3.5,0.2,85,'1 bowl'],
+['Potato, boiled',87,1.9,20,0.1,173,'1 medium'],['Sweet potato, baked',90,2,21,0.2,150,'1 medium'],['French fries',312,3.4,41,15,117,'medium portion'],['White rice, cooked',130,2.7,28,0.3,158,'1 cup'],['Brown rice, cooked',123,2.7,26,1,195,'1 cup'],['Pasta, cooked',158,5.8,31,0.9,140,'1 cup'],['Wholewheat pasta, cooked',149,6,30,1.7,140,'1 cup'],['Quinoa, cooked',120,4.4,21,1.9,185,'1 cup'],['Couscous, cooked',112,3.8,23,0.2,157,'1 cup'],['Noodles, egg, cooked',138,4.5,25,2.1,160,'1 cup'],['Oats, dry',389,17,66,7,40,'1 portion'],['Porridge with milk',96,4,14,2.7,250,'1 bowl'],['Granola',471,10,64,20,50,'1 portion'],['Cornflakes',357,7.5,84,0.4,30,'1 bowl'],['Muesli',363,10,66,6,45,'1 bowl'],
+['White bread',265,9,49,3.2,30,'1 slice'],['Wholemeal bread',247,13,41,3.4,32,'1 slice'],['Bagel',250,10,49,1.5,105,'1 bagel'],['Croissant',406,8.2,46,21,60,'1 croissant'],['Tortilla wrap',306,8,52,7.5,62,'1 wrap'],['Pita bread',275,9,56,1.2,60,'1 pita'],['Rice cake',387,8,82,2.8,9,'1 cake'],['Pancakes',227,6.4,28,10,77,'1 large'],
+['Chicken breast, cooked',165,31,0,3.6,150,'1 breast'],['Chicken thigh, cooked',209,26,0,11,100,'1 thigh'],['Turkey breast',135,30,0,1,100,'portion'],['Beef steak, cooked',271,25,0,19,170,'1 steak'],['Minced beef 10% fat, cooked',217,26,0,12,100,'portion'],['Pork chop, cooked',231,26,0,14,145,'1 chop'],['Bacon',541,37,1.4,42,16,'1 rasher'],['Ham',145,21,1.5,6,30,'2 slices'],['Sausage',301,12,2,27,50,'1 sausage'],['Lamb, cooked',294,25,0,21,100,'portion'],
+['Salmon, cooked',206,22,0,13,150,'1 fillet'],['Tuna, canned in water',116,26,0,1,100,'1 can drained'],['Cod, cooked',105,23,0,0.9,150,'1 fillet'],['Prawns (shrimp)',99,24,0.2,0.3,85,'portion'],['Sardines, canned',208,25,0,11,90,'1 can'],['Mackerel',262,24,0,18,100,'1 fillet'],
+['Egg, boiled',155,13,1.1,11,50,'1 large'],['Egg, fried',196,14,0.8,15,46,'1 large'],['Scrambled eggs',149,10,1.6,11,120,'2 eggs'],['Egg whites',52,11,0.7,0.2,100,'3 whites'],
+['Tofu',76,8,1.9,4.8,120,'portion'],['Tempeh',192,20,7.6,11,100,'portion'],['Lentils, cooked',116,9,20,0.4,198,'1 cup'],['Chickpeas, cooked',164,8.9,27,2.6,164,'1 cup'],['Black beans, cooked',132,8.9,24,0.5,172,'1 cup'],['Baked beans',94,4.8,17,0.4,200,'half can'],['Hummus',166,7.9,14,9.6,30,'2 tbsp'],['Edamame',121,12,9,5,155,'1 cup'],
+['Milk, whole',61,3.2,4.8,3.3,250,'1 glass'],['Milk, semi-skimmed',46,3.4,4.8,1.7,250,'1 glass'],['Milk, skimmed',34,3.4,5,0.1,250,'1 glass'],['Oat milk',45,1,6.5,1.5,250,'1 glass'],['Almond milk, unsweetened',15,0.6,0.3,1.2,250,'1 glass'],['Greek yogurt, plain 2%',73,10,3.9,2,170,'1 pot'],['Yogurt, plain',61,3.5,4.7,3.3,150,'1 pot'],['Yogurt, fruit',95,3.5,15,2.5,125,'1 pot'],['Skyr',63,11,4,0.2,150,'1 pot'],['Cottage cheese',98,11,3.4,4.3,110,'half cup'],['Cheddar cheese',403,25,1.3,33,30,'1 slice'],['Mozzarella',280,28,3.1,17,30,'portion'],['Feta',264,14,4.1,21,30,'portion'],['Parmesan',431,38,4.1,29,10,'1 tbsp grated'],['Cream cheese',342,6,4,34,30,'2 tbsp'],['Butter',717,0.9,0.1,81,10,'1 tsp'],
+['Olive oil',884,0,0,100,14,'1 tbsp'],['Peanut butter',588,25,20,50,32,'2 tbsp'],['Almonds',579,21,22,50,28,'handful'],['Walnuts',654,15,14,65,28,'handful'],['Cashews',553,18,30,44,28,'handful'],['Peanuts',567,26,16,49,28,'handful'],['Chia seeds',486,17,42,31,15,'1 tbsp'],['Mixed nuts',607,20,21,54,30,'handful'],
+['Protein shake (whey, water)',375,80,8,4,30,'1 scoop'],['Protein bar',350,30,38,10,60,'1 bar'],['Dark chocolate 70%',598,7.8,46,43,20,'2 squares'],['Milk chocolate',535,7.7,59,30,45,'1 bar'],['Crisps (chips)',536,7,53,35,30,'1 bag'],['Popcorn, plain',387,13,78,4.5,25,'1 bowl'],['Cookie',488,5,65,23,15,'1 cookie'],['Doughnut',452,4.9,51,25,60,'1 doughnut'],['Ice cream, vanilla',207,3.5,24,11,66,'1 scoop'],['Muffin',377,5,55,16,110,'1 muffin'],['Cake slice',371,4.5,53,15,80,'1 slice'],['Honey',304,0.3,82,0,21,'1 tbsp'],['Jam',278,0.4,69,0.1,20,'1 tbsp'],
+['Pizza, cheese',266,11,33,10,107,'1 slice'],['Hamburger',254,13,30,9,215,'1 burger'],['Cheeseburger',263,15,28,11,230,'1 burger'],['Chicken nuggets',296,15,16,19,100,'6 pieces'],['Burrito, beef and bean',206,9,26,7,220,'1 burrito'],['Sushi, salmon roll',150,6,25,3,200,'8 pieces'],['Chicken curry with rice',140,8,18,4,400,'1 plate'],['Spaghetti bolognese',130,7,16,4,400,'1 plate'],['Caesar salad with chicken',150,11,6,9,300,'1 bowl'],['Club sandwich',240,13,23,11,250,'1 sandwich'],['Ham and cheese sandwich',260,14,28,10,180,'1 sandwich'],['Fried rice',163,4.7,25,5,250,'1 plate'],['Lasagne',135,8,13,6,350,'1 portion'],['Soup, vegetable',35,1.5,6,0.8,300,'1 bowl'],['Fish and chips',200,9,20,10,400,'1 portion'],['Kebab, chicken',190,14,18,7,300,'1 wrap'],
+['Orange juice',45,0.7,10,0.2,250,'1 glass'],['Cola',42,0,11,0,330,'1 can'],['Diet cola',0.4,0,0,0,330,'1 can'],['Beer',43,0.5,3.6,0,500,'1 pint'],['Red wine',85,0.1,2.6,0,150,'1 glass'],['White wine',82,0.1,2.6,0,150,'1 glass'],['Coffee, black',2,0.3,0,0,240,'1 cup'],['Latte',56,3.4,4.8,2.6,350,'1 regular'],['Cappuccino',42,2.6,3.6,1.9,240,'1 regular'],['Tea with milk',14,0.8,1.4,0.5,240,'1 cup'],['Smoothie, fruit',55,0.8,13,0.3,300,'1 bottle'],['Sports drink',26,0,6.4,0,500,'1 bottle']];
 const FOODS=[['Oatmeal with banana','Breakfast',350,10,62,6],['2 eggs on toast','Breakfast',380,20,30,18],['Greek yogurt','Snack',150,15,8,5],['Chicken salad','Lunch',450,38,18,24],['Rice and chicken','Dinner',620,42,75,14],['Protein shake','Snack',180,25,8,4],['Apple','Snack',95,0.5,25,0.3],['Coffee with milk','Snack',60,3,5,3]];
 
+const wq={};
 let items={}, profile={}, demo=null, db=null, base=null, synced=false;
 let day=ds(new Date()), view='today', range='day', metric='weight';
 
@@ -256,7 +291,7 @@ const data=()=>demo||{items,profile};
 async function put(it){
   if(demo){demo.items[it.id]=it;render();return}
   items[it.id]=it;lsSave();render();
-  if(db)try{await db.doc(base+'/'+it.id).set(it)}catch(e){flash('Could not sync: '+e.message)}
+  if(db)wq[it.id]=(wq[it.id]||Promise.resolve()).then(()=>db.doc(base+'/'+it.id).set(it)).catch(e=>flash('Could not sync: '+e.message))
 }
 async function del(id){
   if(demo){delete demo.items[id];render();return}
@@ -301,6 +336,7 @@ function curWeight(d){return latestBody(d)?.w||+data().profile.w||null}
 function bmiOf(w){const h=+data().profile.h;return w&&h?w/((h/100)**2):null}
 function bmr(){const p=data().profile,w=curWeight(day)||+p.w,h=+p.h,a=+p.age;if(!w||!h||!a)return null;return 10*w+6.25*h-5*a+(p.sex==='m'?5:-161)}
 function goal(){const p=data().profile;if(+p.kcal)return +p.kcal;const b=bmr();return b?Math.round((b*(+p.act||1.375)+(+p.goal||0))/10)*10:2000}
+function waterGoal(){const p=data().profile;return +p.water||Math.round((curWeight(day)||70)*35/250)*250}
 function protGoal(){const p=data().profile;return +p.prot||Math.round((curWeight(day)||70)*1.6)}
 function bmiCat(b){return b<18.5?['Underweight','#8ab6ff']:b<25?['Healthy range','#4cc38a']:b<30?['Overweight','#ffc23d']:['Obese range','#ff6b4a']}
 
@@ -326,6 +362,10 @@ function renderToday(){
   const pg=protGoal(),cg=Math.round(g*.45/4),fg=Math.round(g*.3/9);
   $('#macros').innerHTML=[['Protein',P,pg],['Carbs',C,cg],['Fat',F,fg]].map(([n,v,t])=>`<div class="bar"><span>${n}</span><i><em style="width:${Math.min(v/t*100,100)}%"></em></i><span>${Math.round(v)} / ${t} g</span></div>`).join('');
 
+  const ml=ofDay(day,'water')[0]?.ml||0,wg=waterGoal(),nc=Math.max(4,Math.ceil(wg/250)),full=Math.floor(ml/250);
+  $('#wTxt').textContent=`${fmt(ml)} of ${fmt(wg)} ml`;
+  $('#cups').innerHTML=Array.from({length:Math.max(nc,full)},(_,i)=>`<svg viewBox="0 0 30 38" class="${i<full?'on':''}"><path class="f" d="M5 4h20l-2.6 30H7.6z" fill="var(--line)"/><path d="M5 4h20l-2.6 30H7.6z" fill="none" stroke="var(--mut)" stroke-width="1.5" stroke-linejoin="round"/></svg>`).join('');
+  $('#wMinus').disabled=!ml;
   const meals=['Breakfast','Lunch','Dinner','Snack'];
   food.sort((a,b)=>meals.indexOf(a.meal)-meals.indexOf(b.meal)||(a.t||0)-(b.t||0));
   $('#foodLog').innerHTML=food.length?food.map(f=>`<li><div>${esc(f.name)}<small>${esc(f.meal)} · ${fmt(f.kcal)} kcal${f.p?` · P ${r1(f.p)} C ${r1(f.c||0)} F ${r1(f.f||0)}`:''}</small></div><button class="x" data-del="${esc(f.id)}" aria-label="Remove ${esc(f.name)}">Remove</button></li>`).join(''):'<li class="empty">No food logged for this day yet.</li>';
@@ -343,7 +383,7 @@ function renderToday(){
 /* ---------- progress ---------- */
 const METRICS=[
  ['weight','Weight','kg','line'],['bmi','BMI','','line'],['eat','Calories eaten','kcal/day','bar'],['burn','Calories burned','kcal','bar'],
- ['net','Net calories','kcal/day','bar'],['min','Workout minutes','min','bar'],['waist','Waist','cm','line'],['bf','Body fat','%','line']];
+ ['net','Net calories','kcal/day','bar'],['min','Workout minutes','min','bar'],['waist','Waist','cm','line'],['bf','Body fat','%','line'],['water','Water','ml/day','bar']];
 function periods(){
   const t=ds(new Date()),out=[];
   if(range==='day'){for(let i=13;i>=0;i--){const d=addD(t,-i);out.push({k:d,a:d,b:d,lbl:pd(d).toLocaleDateString(undefined,{day:'numeric',month:'short'})})}}
@@ -363,6 +403,7 @@ function periods(){
     p.net=fdays?p.eat-p.burn/((p.b===p.a)?1:fdays):null;
     p.weight=avg(body,x=>+x.w);p.waist=avg(body,x=>+x.waist);p.bf=avg(body,x=>+x.bf);
     p.bmi=p.weight?bmiOf(p.weight):null;
+    p.water=avg(its.filter(i=>i.kind==='water'),x=>+x.ml);
   }
   return out;
 }
@@ -380,10 +421,10 @@ function renderProgress(){
   const avgAll=has.length?has.reduce((s,v)=>s+v,0)/has.length:null;
   const totMin=ps.reduce((s,p)=>s+p.min,0),totSes=ps.reduce((s,p)=>s+p.sessions,0);
   $('#pFigs').innerHTML=[[last!=null?r1(last):'–',`latest ${M[1].toLowerCase()}`],[avgAll!=null?r1(avgAll):'–',`average per ${unitWord}`],[fmt(totSes),`workouts, ${fmt(totMin)} min total`]].map(([v,l])=>`<div><b>${v}</b><span>${esc(l)}</span></div>`).join('');
-  $('#pNote').textContent=metric==='eat'||metric==='net'?'Calories are averaged over the days you logged food in each period.':metric==='burn'||metric==='min'?'Totals for each period.':'Average of your check-ins in each period; gaps mean no check-in.';
+  $('#pNote').textContent=metric==='water'?'Average over the days you logged water in each period.':metric==='eat'||metric==='net'?'Calories are averaged over the days you logged food in each period.':metric==='burn'||metric==='min'?'Totals for each period.':'Average of your check-ins in each period; gaps mean no check-in.';
   drawChart(ps,M);
-  $('#pTable').innerHTML=`<thead><tr><th>Period</th><th>Weight</th><th>BMI</th><th>Eaten/day</th><th>Burned</th><th>Workout min</th><th>Waist</th></tr></thead><tbody>`+
-   ps.slice().reverse().map(p=>`<tr><td>${esc(p.lbl)}</td><td>${p.weight?r1(p.weight):'–'}</td><td>${p.bmi?r1(p.bmi):'–'}</td><td>${fmt(p.eat)}</td><td>${p.burn?fmt(p.burn):'–'}</td><td>${p.min?fmt(p.min):'–'}</td><td>${p.waist?r1(p.waist):'–'}</td></tr>`).join('')+'</tbody>';
+  $('#pTable').innerHTML=`<thead><tr><th>Period</th><th>Weight</th><th>BMI</th><th>Eaten/day</th><th>Burned</th><th>Workout min</th><th>Water/day</th><th>Waist</th></tr></thead><tbody>`+
+   ps.slice().reverse().map(p=>`<tr><td>${esc(p.lbl)}</td><td>${p.weight?r1(p.weight):'–'}</td><td>${p.bmi?r1(p.bmi):'–'}</td><td>${fmt(p.eat)}</td><td>${p.burn?fmt(p.burn):'–'}</td><td>${p.min?fmt(p.min):'–'}</td><td>${p.water?fmt(p.water):'–'}</td><td>${p.waist?r1(p.waist):'–'}</td></tr>`).join('')+'</tbody>';
 }
 let lastChart=null;
 function drawChart(ps,M){
@@ -393,13 +434,13 @@ function drawChart(ps,M){
   if(!has.length){svg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="var(--mut)" font-size="15">Nothing to chart yet. Log a few days and come back.</text>`;return}
   let lo=Math.min(...has),hi=Math.max(...has);
   if(M[3]==='bar'){lo=0;hi=hi*1.1}else{const pd=(hi-lo)*.15||1;lo=lo-pd;hi=hi+pd}
-  const g=goal();const showGoal=(M[0]==='eat'||M[0]==='net');if(showGoal)hi=Math.max(hi,g*1.1);
+  const g=M[0]==='water'?waterGoal():goal();const showGoal=(M[0]==='eat'||M[0]==='net'||M[0]==='water');if(showGoal)hi=Math.max(hi,g*1.1);
   const n=ps.length,step=(W-L-R)/n,x=i=>L+step*i+step/2,y=v=>T+(H-T-B)*(1-(v-lo)/(hi-lo));
   let s='';
   for(let k=0;k<=4;k++){const v=lo+(hi-lo)*k/4;s+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end" font-size="12" fill="var(--mut)">${v>=100?Math.round(v):r1(v)}</text>`}
   const every=Math.ceil(n/Math.max(2,Math.floor((W-L)/64)));
   ps.forEach((p,i)=>{if(i%every===0||i===n-1)s+=`<text x="${x(i)}" y="${H-10}" text-anchor="middle" font-size="12" fill="var(--mut)">${esc(p.lbl)}</text>`});
-  if(M[3]==='bar'){const bw=Math.max(4,step*.62);vals.forEach((v,i)=>{if(v>0)s+=`<rect x="${x(i)-bw/2}" y="${y(v)}" width="${bw}" height="${y(lo)-y(v)}" rx="3" fill="${showGoal&&v>g?'var(--warn)':'var(--acc)'}"><title>${esc(ps[i].lbl)}: ${fmt(v)}</title></rect>`})}
+  if(M[3]==='bar'){const bw=Math.max(4,step*.62);vals.forEach((v,i)=>{if(v>0)s+=`<rect x="${x(i)-bw/2}" y="${y(v)}" width="${bw}" height="${y(lo)-y(v)}" rx="3" fill="${M[0]==='water'?'var(--water)':showGoal&&v>g?'var(--warn)':'var(--acc)'}"><title>${esc(ps[i].lbl)}: ${fmt(v)}</title></rect>`})}
   else{const pts=vals.map((v,i)=>v>0?[x(i),y(v)]:null).filter(Boolean);s+=`<polyline points="${pts.map(p=>p.join(',')).join(' ')}" fill="none" stroke="var(--acc)" stroke-width="3" stroke-linejoin="round"/>`;
     vals.forEach((v,i)=>{if(v>0)s+=`<circle cx="${x(i)}" cy="${y(v)}" r="4.5" fill="var(--bg)" stroke="var(--acc)" stroke-width="3"><title>${esc(ps[i].lbl)}: ${r1(v)}</title></circle>`});
     const gw=+data().profile.gw;if(M[0]==='weight'&&gw&&gw>lo&&gw<hi)s+=`<line x1="${L}" x2="${W-R}" y1="${y(gw)}" y2="${y(gw)}" stroke="var(--ink)" stroke-dasharray="5 5"/><text x="${W-R}" y="${y(gw)-6}" text-anchor="end" font-size="12" fill="var(--ink)">goal ${r1(gw)} kg</text>`;
@@ -412,9 +453,9 @@ const chartRO=new ResizeObserver(()=>{if(lastChart&&view==='progress')drawChart(
 /* ---------- profile ---------- */
 function renderProfile(){
   const p=data().profile;
-  $('#pH').value=p.h??'';$('#pAge').value=p.age??'';$('#pSex').value=p.sex||'f';$('#pW').value=p.w??'';$('#pAct').value=p.act||'1.375';$('#pGoal').value=p.goal??'-500';$('#pGW').value=p.gw??'';$('#pKcal').value=p.kcal??'';$('#pProt').value=p.prot??'';
+  $('#pH').value=p.h??'';$('#pAge').value=p.age??'';$('#pSex').value=p.sex||'f';$('#pW').value=p.w??'';$('#pAct').value=p.act||'1.375';$('#pGoal').value=p.goal??'-500';$('#pGW').value=p.gw??'';$('#pKcal').value=p.kcal??'';$('#pProt').value=p.prot??'';$('#pWater').value=p.water??'';
   const b=bmr();
-  $('#tdee').innerHTML=b?`Resting burn about <b>${fmt(b)}</b> kcal, maintenance about <b>${fmt(b*(+p.act||1.375))}</b> kcal. Your daily goal is <b>${fmt(goal())}</b> kcal and <b>${protGoal()}</b> g protein.`:'Fill in height, age and weight to get a suggested calorie goal.';
+  $('#tdee').innerHTML=b?`Resting burn about <b>${fmt(b)}</b> kcal, maintenance about <b>${fmt(b*(+p.act||1.375))}</b> kcal. Your daily goal is <b>${fmt(goal())}</b> kcal, <b>${protGoal()}</b> g protein and <b>${fmt(waterGoal())}</b> ml water.`:'Fill in height, age and weight to get a suggested calorie goal.';
   if(!db)$('#storeNote').textContent='Entries are saved in this browser only.';
 }
 
@@ -431,6 +472,7 @@ function makeDemo(){
   for(let i=120;i>=0;i--){const d=addD(t,-i);
     const n=3+Math.floor(R()*3);for(let k=0;k<n;k++){const f=FOODS[Math.floor(R()*FOODS.length)];const id='f'+i+'_'+k;it[id]={id,kind:'food',date:d,name:f[0],meal:f[1],kcal:Math.round(f[2]*(1.2+R()*.6)),p:f[3],c:f[4],f:f[5],t:k}}
     if(R()<.5){const a=ACTS[Math.floor(R()*6)],min=20+Math.round(R()*40);const id='w'+i;it[id]={id,kind:'work',date:d,type:a[0],min,kcal:Math.round(a[1]*w*min/60)}}
+    it['wa_'+d]={id:'wa_'+d,kind:'water',date:d,ml:1250+Math.round(R()*7)*250};
     w-=0.035+(R()-.5)*.25;
     if(i%2===0){const id='b_'+d;it[id]={id,kind:'body',date:d,w:r1(w),waist:r1(92-(84.6-w)*1.1),bf:r1(26-(84.6-w)*.4)}}
   }
@@ -449,7 +491,46 @@ $('#demoOff').onclick=()=>{demo=null;render()};
 $('#foodChips').innerHTML=FOODS.map((f,i)=>`<button type="button" data-i="${i}">${esc(f[0])} · ${f[2]}</button>`).join('');
 $('#foodChips').onclick=e=>{const b=e.target.closest('button');if(!b)return;const f=FOODS[b.dataset.i];put({id:uid('f'),kind:'food',date:day,name:f[0],meal:f[1],kcal:f[2],p:f[3],c:f[4],f:f[5],t:Date.now()})};
 $('#wType').innerHTML=ACTS.map(a=>`<option>${a[0]}</option>`).join('');
-$('#foodF').onsubmit=e=>{e.preventDefault();put({id:uid('f'),kind:'food',date:day,name:$('#fName').value.trim(),meal:$('#fMeal').value,kcal:+$('#fKcal').value||0,p:+$('#fP').value||0,c:+$('#fC').value||0,f:+$('#fF').value||0,t:Date.now()});e.target.reset();$('#fName').focus()};
+const addWater=d=>{const cur=ofDay(day,'water')[0]?.ml||0;put({id:'wa_'+day,kind:'water',date:day,ml:Math.max(0,cur+d),t:Date.now()})};
+$('#wPlus').onclick=()=>addWater(250);$('#wPlus5').onclick=()=>addWater(500);$('#wMinus').onclick=()=>addWater(-250);
+/* food search */
+let sel=null,hits=[],hi=-1;
+const norm=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+function search(q){
+  const w=norm(q).split(/\s+/).filter(Boolean);if(!w.length)return[];
+  const mine={};for(const f of Object.values(data().items))if(f.kind==='food'&&f.name&&(!mine[f.name]||f.t>mine[f.name].t))mine[f.name]=f;
+  const ok=n=>w.every(x=>norm(n).includes(x)),sc=n=>(norm(n).startsWith(w[0])?0:1)+n.length/100;
+  const a=Object.values(mine).filter(f=>ok(f.name)).map(f=>({mine:1,name:f.name,f})).sort((x,y)=>sc(x.name)-sc(y.name)).slice(0,4);
+  const b=FDB.filter(r=>ok(r[0])).map(r=>({name:r[0],r})).sort((x,y)=>sc(x.name)-sc(y.name));
+  return[...a,...b].slice(0,10);
+}
+function showHits(){
+  const ul=$('#fRes');ul.hidden=!hits.length;$('#fSearch').setAttribute('aria-expanded',!!hits.length);
+  ul.innerHTML=hits.map((h,i)=>{const t=h.r?`${Math.round(h.r[1]*h.r[5]/100)} kcal · ${esc(h.r[6])} (${h.r[5]} g)`:`${fmt(h.f.kcal)} kcal · logged before`;
+    return`<li role="option" id="hit${i}" data-h="${i}" aria-selected="${i===hi}"><span>${esc(h.name)}</span><small>${t}</small></li>`}).join('');
+  if(!hits.length&&$('#fSearch').value.trim().length>1){ul.hidden=false;ul.innerHTML='<li class="empty" style="cursor:default">No match. Type the food and calories in the form below.</li>'}
+}
+function fill(){
+  if(!sel)return;
+  if(sel.r){const g=+$('#fAmt').value||0,k=g/100,r=sel.r;$('#fKcal').value=Math.round(r[1]*k);$('#fP').value=r1(r[2]*k);$('#fC').value=r1(r[3]*k);$('#fF').value=r1(r[4]*k)}
+  else{const s=+$('#fSrv').value||1,f=sel.f;$('#fKcal').value=Math.round(f.kcal*s);$('#fP').value=r1((f.p||0)*s);$('#fC').value=r1((f.c||0)*s);$('#fF').value=r1((f.f||0)*s)}
+}
+function pick(h){
+  sel=h;hits=[];showHits();$('#fSearch').value='';
+  $('#fName').value=h.name;$('#amtL').hidden=!h.r;$('#srvL').hidden=!!h.r;
+  if(h.r)$('#fAmt').value=h.r[5];else{$('#fSrv').value=1;$('#fMeal').value=h.f.meal||'Snack'}
+  fill();(h.r?$('#fAmt'):$('#fSrv')).focus();
+}
+function unpick(){sel=null;$('#amtL').hidden=true;$('#srvL').hidden=true}
+$('#fSearch').oninput=e=>{hits=search(e.target.value);hi=-1;showHits()};
+$('#fSearch').onkeydown=e=>{
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if(!hits.length)return;hi=(hi+(e.key==='ArrowDown'?1:-1)+hits.length)%hits.length;showHits();$('#hit'+hi)?.scrollIntoView({block:'nearest'})}
+  else if(e.key==='Enter'){e.preventDefault();if(hits.length)pick(hits[Math.max(hi,0)])}
+  else if(e.key==='Escape'){hits=[];showHits()}};
+$('#fRes').onclick=e=>{const li=e.target.closest('[data-h]');if(li)pick(hits[+li.dataset.h])};
+$('#fAmt').oninput=fill;$('#fSrv').oninput=fill;
+$('#fName').oninput=unpick;
+$('#foodF').onsubmit=e=>{e.preventDefault();const nm=$('#fName').value.trim()+(sel?.r?` (${+$('#fAmt').value} g)`:'');put({id:uid('f'),kind:'food',date:day,name:nm,meal:$('#fMeal').value,kcal:+$('#fKcal').value||0,p:+$('#fP').value||0,c:+$('#fC').value||0,f:+$('#fF').value||0,t:Date.now()});const m=$('#fMeal').value;e.target.reset();$('#fMeal').value=m;unpick();$('#fSearch').focus()};
 $('#workF').onsubmit=e=>{e.preventDefault();const type=$('#wType').value,min=+$('#wMin').value,met=ACTS.find(a=>a[0]===type)[1];
   const kcal=$('#wKcal').value!==''?+$('#wKcal').value:Math.round(met*(curWeight(day)||70)*min/60);
   put({id:uid('w'),kind:'work',date:day,type,min,kcal,note:$('#wNote').value.trim(),t:Date.now()});e.target.reset()};
@@ -457,9 +538,9 @@ $('#bodyF').onsubmit=e=>{e.preventDefault();put({id:'b_'+day,kind:'body',date:da
 document.addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(b)del(b.dataset.del)});
 $('#range').onclick=e=>{const b=e.target.closest('button');if(b){range=b.dataset.r;render()}};
 $('#metric').onclick=e=>{const b=e.target.closest('button');if(b){metric=b.dataset.m;render()}};
-$('#profF').onsubmit=e=>{e.preventDefault();const v=id=>$(id).value;saveProfile({h:+v('#pH')||null,age:+v('#pAge')||null,sex:v('#pSex'),w:+v('#pW')||null,act:v('#pAct'),goal:v('#pGoal'),gw:+v('#pGW')||null,kcal:+v('#pKcal')||null,prot:+v('#pProt')||null});flash('Profile saved.')};
-$('#exp').onclick=async()=>{const rows=[['date','kind','name or activity','meal','kcal','protein','carbs','fat','minutes','weight','waist','bodyfat','note']];
-  Object.values(data().items).sort((a,b)=>a.date<b.date?-1:1).forEach(i=>rows.push([i.date,i.kind,i.name||i.type||'',i.meal||'',i.kcal??'',i.p??'',i.c??'',i.f??'',i.min??'',i.w??'',i.waist??'',i.bf??'',i.note||'']));
+$('#profF').onsubmit=e=>{e.preventDefault();const v=id=>$(id).value;saveProfile({h:+v('#pH')||null,age:+v('#pAge')||null,sex:v('#pSex'),w:+v('#pW')||null,act:v('#pAct'),goal:v('#pGoal'),gw:+v('#pGW')||null,kcal:+v('#pKcal')||null,prot:+v('#pProt')||null,water:+v('#pWater')||null});flash('Profile saved.')};
+$('#exp').onclick=async()=>{const rows=[['date','kind','name or activity','meal','kcal','protein','carbs','fat','minutes','weight','waist','bodyfat','water ml','note']];
+  Object.values(data().items).sort((a,b)=>a.date<b.date?-1:1).forEach(i=>rows.push([i.date,i.kind,i.name||i.type||'',i.meal||'',i.kcal??'',i.p??'',i.c??'',i.f??'',i.min??'',i.w??'',i.waist??'',i.bf??'',i.ml??'',i.note||'']));
   const csv=rows.map(r=>r.map(c=>/[",\n]/.test(String(c))?'"'+String(c).replace(/"/g,'""')+'"':c).join(',')).join('\n');
   try{await navigator.clipboard.writeText(csv);flash(`Copied ${rows.length-1} entries as CSV. Paste into a spreadsheet.`)}catch(err){flash('Copy was blocked by the browser.')}};
 $('#wipe').onclick=()=>{$('#wipeAsk').hidden=false};
